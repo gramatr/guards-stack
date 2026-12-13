@@ -14,6 +14,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # docker-compose.yml lists this file under injection-guard's env_file, and
+      # compose resolves env_file for every command (config and build too), so it
+      # has to exist before the first one. Empty on purpose: CI never starts
+      # injection-guard and holds no HF_TOKEN.
+      - name: Create empty injection-guard env file
+        run: install -D -m 600 /dev/null ~/.config/gramatr-guards/injection-guard.env
+
       - name: Validate compose file
         run: docker compose config -q
 
@@ -22,11 +29,9 @@ jobs:
 
       - name: Smoke test secret-guard + pii-guard
         run: |
-          mkdir -p ~/.config/gramatr-guards
-          touch ~/.config/gramatr-guards/injection-guard.env
           docker compose up -d secret-guard pii-guard
           for port in 8732 8731; do
-            for i in $(seq 1 30); do
+            for _ in $(seq 1 30); do
               curl -sS -m 2 "http://127.0.0.1:${port}/health" && break
               sleep 1
             done
